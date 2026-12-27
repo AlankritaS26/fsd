@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BCSL504 Experiment 9 — MongoDB Student CRUD</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <div class="container">
+        <header class="hero">
+          <span class="eyebrow">BCSL504 • Experiment 9</span>
+          <h1>MongoDB CRUD Operations</h1>
+          <p class="subtitle">
+            Mongoose schema validation &amp; RESTful API endpoints on <code>/api/students</code>
+          </p>
+        </header>
+
+        <div class="grid">
+          <section class="card">
+            <h2>Add Student</h2>
+            <form id="studentForm" class="form">
+              <label class="field">
+                <span>Name</span>
+                <input id="name" type="text" placeholder="e.g. Ronesh" />
+              </label>
+              <label class="field">
+                <span>USN (unique, uppercase)</span>
+                <input id="usn" type="text" placeholder="e.g. 1rn23cs001" />
+              </label>
+              <label class="field">
+                <span>CGPA (0 – 10)</span>
+                <input id="cgpa" type="number" step="0.01" placeholder="e.g. 8.5" />
+              </label>
+              <button class="btn btn-primary" type="submit">Create Student</button>
+            </form>
+            <div id="statusBox" class="status hidden"></div>
+          </section>
+
+          <section class="card">
+            <div class="list-header">
+              <h2>Student Records</h2>
+              <span id="studentCount" class="count-pill">0 students</span>
+            </div>
+            <div id="studentList" class="student-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const API = '/api/students';
+      const form = document.getElementById('studentForm');
+      const statusBox = document.getElementById('statusBox');
+      const studentList = document.getElementById('studentList');
+      const studentCount = document.getElementById('studentCount');
+
+      function showStatus(message, isError = false) {
+        statusBox.textContent = message;
+        statusBox.className = 'status ' + (isError ? 'status-error' : 'status-ok');
+      }
+
+      async function loadStudents() {
+        const res = await fetch(API);
+        const students = await res.json();
+        studentCount.textContent = `${students.length} student${students.length === 1 ? '' : 's'}`;
+
+        if (students.length === 0) {
+          studentList.innerHTML = '<p class="empty">No student records yet. Create one on the left!</p>';
+          return;
+        }
+
+        studentList.innerHTML = students
+          .map(
+            (s) => `
+          <div class="student-item">
+            <div class="student-main">
+              <div class="student-title">
+                <strong>${escapeHtml(s.name)}</strong>
+                <span class="usn-badge">${escapeHtml(s.usn)}</span>
+              </div>
+              <div class="student-meta">
+                CGPA: <strong>${s.cgpa ?? '—'}</strong> · ID: <code>${s._id}</code>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-secondary" onclick="updateCgpa('${s._id}', ${s.cgpa ?? 0})">Edit CGPA</button>
+              <button class="btn btn-danger" onclick="deleteStudent('${s._id}')">Delete</button>
+            </div>
+          </div>`
+          )
+          .join('');
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = String(text);
+        return div.innerHTML;
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {};
+        const name = document.getElementById('name').value;
+        const usn = document.getElementById('usn').value;
+        const cgpa = document.getElementById('cgpa').value;
+
+        if (name) payload.name = name;
+        if (usn) payload.usn = usn;
+        if (cgpa !== '') payload.cgpa = Number(cgpa);
+
+        const res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showStatus(`HTTP ${res.status}: ${data.error}`, true);
+          return;
+        }
+
+        showStatus(`Created ${data.name} (${data.usn})`);
+        form.reset();
+        loadStudents();
+      });
+
+      window.updateCgpa = async (id, current) => {
+        const next = prompt('Enter new CGPA (0 - 10):', current);
+        if (next === null) return;
+        const res = await fetch(`${API}/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cgpa: Number(next) }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showStatus(`HTTP ${res.status}: ${data.error}`, true);
+          return;
+        }
+        showStatus(`Updated CGPA for ${data.name} to ${data.cgpa}`);
+        loadStudents();
+      };
+
+      window.deleteStudent = async (id) => {
+        const res = await fetch(`${API}/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          showStatus('Deleted student record');
+          loadStudents();
+        }
+      };
+
+      loadStudents();
+    </script>
+  </body>
+</html>
