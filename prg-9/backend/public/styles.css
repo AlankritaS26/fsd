@@ -1,0 +1,19 @@
+body {
+  margin: 30px;
+  font-family: Arial, sans-serif;
+}
+
+label {
+  display: block;
+  margin: 8px 0;
+}
+
+input,
+button {
+  margin: 4px;
+  padding: 6px;
+}
+
+li {
+  margin: 8px 0;
+}

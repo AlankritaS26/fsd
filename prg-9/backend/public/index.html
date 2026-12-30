@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Program 9 - Student Records</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <h1>Student Records - MongoDB CRUD</h1>
+
+    <h2>Add Student</h2>
+    <form id="studentForm">
+      <label>
+        Name:
+        <input id="name" required />
+      </label>
+      <label>
+        USN:
+        <input id="usn" required />
+      </label>
+      <label>
+        CGPA:
+        <input id="cgpa" type="number" min="0" max="10" step="0.01" required />
+      </label>
+      <button type="submit">Add Student</button>
+    </form>
+
+    <p id="message"></p>
+
+    <h2>Student List (<span id="studentCount">0</span>)</h2>
+    <ul id="studentList"></ul>
+
+    <script>
+      const API = '/api/students';
+      const form = document.getElementById('studentForm');
+      const message = document.getElementById('message');
+      const studentList = document.getElementById('studentList');
+      const studentCount = document.getElementById('studentCount');
+
+      async function loadStudents() {
+        const response = await fetch(API);
+        const students = await response.json();
+
+        if (!response.ok) throw new Error(students.error || 'Could not load students');
+
+        studentCount.textContent = students.length;
+        studentList.replaceChildren();
+
+        if (students.length === 0) {
+          studentList.textContent = 'No students added yet.';
+          return;
+        }
+
+        students.forEach((student) => {
+          const item = document.createElement('li');
+          item.textContent = `${student.name} - ${student.usn} - CGPA: ${student.cgpa} `;
+
+          const editButton = document.createElement('button');
+          editButton.textContent = 'Edit CGPA';
+          editButton.addEventListener('click', () => editStudent(student));
+
+          const deleteButton = document.createElement('button');
+          deleteButton.textContent = 'Delete';
+          deleteButton.addEventListener('click', () => deleteStudent(student._id));
+
+          item.append(editButton, deleteButton);
+          studentList.append(item);
+        });
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const student = {
+          name: document.getElementById('name').value,
+          usn: document.getElementById('usn').value,
+          cgpa: Number(document.getElementById('cgpa').value)
+        };
+
+        try {
+          const response = await fetch(API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(student)
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Could not add student');
+
+          message.textContent = 'Student added.';
+          form.reset();
+          await loadStudents();
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      });
+
+      async function editStudent(student) {
+        const cgpa = prompt('Enter the new CGPA (0 to 10):', student.cgpa);
+        if (cgpa === null) return;
+
+        try {
+          const response = await fetch(`${API}/${student._id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cgpa: Number(cgpa) })
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Could not update student');
+
+          message.textContent = 'CGPA updated.';
+          await loadStudents();
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      }
+
+      async function deleteStudent(id) {
+        try {
+          const response = await fetch(`${API}/${id}`, { method: 'DELETE' });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Could not delete student');
+
+          message.textContent = 'Student deleted.';
+          await loadStudents();
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      }
+
+      loadStudents().catch((error) => {
+        message.textContent = error.message;
+      });
+    </script>
+  </body>
+</html>
